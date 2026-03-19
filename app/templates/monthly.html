@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block extra_head %}
+<style>
+  @media print {
+    .no-print { display: none !important; }
+    nav        { display: none !important; }
+    header     { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body       { background: #fff !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+
+  <!-- ── Page header ──────────────────────────────────────────────────── -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-2xl font-bold text-gray-800">&#128203; Monthly Checklist</h2>
+      <p class="text-gray-500 text-sm mt-0.5">{{ month_name }} {{ year }} &mdash; Shift {{ shift }}</p>
+    </div>
+    <button onclick="window.print()"
+      class="no-print flex items-center gap-2 px-5 py-2 rounded-lg text-white
+             font-semibold text-sm shadow-sm"
+      style="background:#0053e2;">
+      &#128196; Download PDF
+    </button>
+  </div>
+
+  <!-- ── Filters ───────────────────────────────────────────────────────── -->
+  <div class="no-print bg-white rounded-xl border border-gray-200 shadow-sm p-4
+              flex flex-wrap gap-4 items-end">
+
+    <!-- Month selector -->
+    <div>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
+        Month
+      </label>
+      <select id="month-select"
+        class="border border-gray-300 rounded-lg px-3 py-2 text-sm
+               focus:outline-none focus:ring-2 focus:ring-blue-600"
+        onchange="applyFilters()">
+        {% for opt in month_options %}
+        <option value="{{ opt.year }}-{{ opt.month }}"
+          {{ 'selected' if opt.year == year and opt.month == month }}>
+          {{ opt.label }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Shift buttons -->
+    <div>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
+        Shift
+      </label>
+      <div class="flex gap-2">
+        {% for s in shifts %}
+        <button
+          id="shift-btn-{{ s }}"
+          onclick="selectShift('{{ s }}')"
+          class="px-4 py-2 rounded-lg border text-sm font-bold transition"
+          style="{% if s == shift %}background:#0053e2;color:#fff;border-color:#0053e2;
+                 {% else %}background:#fff;color:#374151;border-color:#d1d5db;{% endif %}"
+          aria-pressed="{{ 'true' if s == shift else 'false' }}">
+          {{ s }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Progress card ─────────────────────────────────────────────────── -->
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-sm font-semibold text-gray-600">Overall Progress</span>
+      <span id="mtask-counter"
+        class="text-sm font-bold px-3 py-1 rounded-full"
+        style="background:{% if done_pct==100 %}#d1fae5;color:#2a8703;
+               {% elif done_pct>=50 %}#fef9c3;color:#92400e;
+               {% else %}#fee2e2;color:#b91c1c;{% endif %}">
+        {{ done_count }}/{{ total_count }} Complete
+      </span>
+    </div>
+    <div class="h-3 rounded-full bg-gray-100">
+      <div id="mtask-progress-bar"
+        class="h-3 rounded-full transition-all duration-300"
+        style="width:{{ done_pct }}%;
+               background:{% if done_pct==100 %}#2a8703
+               {% elif done_pct>=50 %}#ffc220{% else %}#ea1100{% endif %};"></div>
+    </div>
+    {% if done_pct == 100 %}
+    <p class="text-center text-green-700 font-semibold text-sm mt-3">
+      &#127881; All tasks complete for {{ month_name }} {{ year }} &#8212; {{ shift }}!
+    </p>
+    {% endif %}
+  </div>
+
+  <!-- ── Task checklist card ───────────────────────────────────────────── -->
+  <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+    <div class="px-5 py-4 border-b border-gray-100 flex items-center gap-2"
+         style="background:#f8faff;">
+      <span style="color:#0053e2;" class="text-lg">&#9989;</span>
+      <h3 class="font-bold text-gray-700">Tasks for {{ month_name }} {{ year }} &#8212; Shift {{ shift }}</h3>
+    </div>
+
+    <div id="monthly-task-list">
+      {% for task in monthly_tasks %}
+        {% set task_name = task.name %}
+        {% set task_url  = task.url %}
+        {% set state     = monthly_task_state.get(task.name, {}) %}
+        {% set checked   = state.get('checked', False) %}
+        {% set updated_at = state.get('updated_at', '') %}
+        {% include 'monthly_task_row.html' %}
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+<!-- ── State inputs (read by JS) ─────────────────────────────────────── -->
+<input type="hidden" id="current-year"  value="{{ year }}">
+<input type="hidden" id="current-month" value="{{ month }}">
+<input type="hidden" id="current-shift" value="{{ shift }}">
+
+<script>
+const SHIFTS = {{ shifts | tojson }};
+let _shift = '{{ shift }}';
+
+function selectShift(s) {
+  _shift = s;
+  document.getElementById('current-shift').value = s;
+  SHIFTS.forEach(sh => {
+    const b = document.getElementById('shift-btn-' + sh);
+    if (!b) return;
+    if (sh === s) {
+      b.style.cssText = 'background:#0053e2;color:#fff;border-color:#0053e2;';
+      b.setAttribute('aria-pressed', 'true');
+    } else {
+      b.style.cssText = 'background:#fff;color:#374151;border-color:#d1d5db;';
+      b.setAttribute('aria-pressed', 'false');
+    }
+  });
+  applyFilters();
+}
+
+function applyFilters() {
+  const sel = document.getElementById('month-select').value; // "YYYY-M"
+  const [y, m] = sel.split('-');
+  window.location.href = `/monthly?year=${y}&month=${m}&shift=${_shift}`;
+}
+
+// Live-update progress bar after every HTMX swap
+document.body.addEventListener('htmx:afterSwap', function () {
+  const rows  = document.querySelectorAll('#monthly-task-list [data-checked]');
+  const done  = [...rows].filter(r => r.dataset.checked === 'true').length;
+  const total = rows.length;
+  if (!total) return;
+  const pct    = Math.round(done / total * 100);
+  const color  = pct === 100 ? '#2a8703' : pct >= 50 ? '#ffc220' : '#ea1100';
+  const bg     = pct === 100 ? '#d1fae5' : pct >= 50 ? '#fef9c3' : '#fee2e2';
+  const fg     = pct === 100 ? '#2a8703' : pct >= 50 ? '#92400e' : '#b91c1c';
+  const counter = document.getElementById('mtask-counter');
+  const bar     = document.getElementById('mtask-progress-bar');
+  if (counter) { counter.textContent = `${done}/${total} Complete`;
+                 counter.style.background = bg; counter.style.color = fg; }
+  if (bar)     { bar.style.width = pct + '%'; bar.style.background = color; }
+});
+</script>
+{% endblock %}

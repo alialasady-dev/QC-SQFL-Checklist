@@ -1,0 +1,59 @@
+{# Partial: single monthly task row — returned by /monthly/toggle-task #}
+{% set safe_id = task_name | replace(' ', '-') | replace(':', '') | replace('/', '') | replace("'", '') | lower %}
+<div id="mtask-{{ safe_id }}"
+  class="flex items-center gap-3 px-5 py-3 border-t border-gray-100 transition
+         {% if checked %}bg-green-50{% else %}hover:bg-blue-50{% endif %}"
+  data-checked="{{ 'true' if checked else 'false' }}">
+
+  <!-- Checkbox form -->
+  <form hx-post="/monthly/toggle-task"
+        hx-target="#mtask-{{ safe_id }}"
+        hx-swap="outerHTML"
+        class="flex-none">
+    <input type="hidden" name="year"      value="{{ year }}">
+    <input type="hidden" name="month"     value="{{ month }}">
+    <input type="hidden" name="shift"     value="{{ shift }}">
+    <input type="hidden" name="task_name" value="{{ task_name }}">
+    <input type="hidden" name="checked"   value="{{ 'false' if checked else 'true' }}">
+    <button type="submit"
+      class="w-7 h-7 rounded-lg border-2 flex items-center justify-center
+             transition focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer"
+      style="{% if checked %}background:#2a8703;border-color:#2a8703;
+             {% else %}background:#fff;border-color:#d1d5db;{% endif %}"
+      aria-label="{% if checked %}Uncheck{% else %}Check{% endif %} {{ task_name }}">
+      {% if checked %}
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="white" class="w-4 h-4">
+        <path fill-rule="evenodd"
+          d="M16.707 5.293a1 1 0 00-1.414 0L8 12.586 4.707 9.293a1 1 0
+             00-1.414 1.414l4 4a1 1 0 001.414 0l8-8a1 1 0 000-1.414z"
+          clip-rule="evenodd"/>
+      </svg>
+      {% endif %}
+    </button>
+  </form>
+
+  <!-- Task name -->
+  <span class="flex-1 text-sm font-medium
+    {% if checked %}line-through text-gray-400{% else %}text-gray-700{% endif %}">
+    {{ task_name }}
+  </span>
+
+  <!-- Link button (only if url provided) -->
+  {% if task_url %}
+  <a href="{{ task_url }}" target="_blank" rel="noopener noreferrer"
+    class="flex-none flex items-center gap-1 px-3 py-1 rounded-lg border text-xs font-semibold
+           transition no-underline"
+    style="border-color:#0053e2;color:#0053e2;background:#f0f5ff;"
+    title="Open resource for {{ task_name }}">
+    &#128279; Open
+  </a>
+  {% endif %}
+
+  <!-- Timestamp -->
+  {% if checked and updated_at %}
+  <span class="flex-none text-xs text-green-600 font-semibold whitespace-nowrap">
+    &#10003; {{ updated_at[11:16] }}
+  </span>
+  {% endif %}
+
+</div>

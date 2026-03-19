@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% if flash %}
+<div class="mb-4 px-4 py-3 rounded-xl text-sm font-semibold
+  {{ 'bg-green-50 text-green-800 border border-green-200' if flash_ok else 'bg-red-50 text-red-800 border border-red-200' }}">
+  {{ '\u2705' if flash_ok else '\u274c' }} {{ flash }}
+</div>
+{% endif %}
+
+<!-- ===== Filter Panel ===== -->
+<div class="bg-white rounded-2xl shadow-md p-5 mb-6 border border-gray-100 space-y-4">
+
+  <!-- Row 1: WM Week + Shift + Sheet + action buttons -->
+  <div class="flex flex-wrap gap-4 items-end">
+
+    <!-- WM Week -->
+    <div>
+      <label for="wm-week-input"
+        class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
+        &#128197; WM Week
+      </label>
+      <input id="wm-week-input" type="number" min="1" max="52"
+        value="{{ wm_week }}"
+        class="w-24 border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold
+               text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
+        onchange="loadChecklist()"
+        aria-label="Walmart fiscal week number">
+    </div>
+
+    <!-- Shift -->
+    <div>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
+        &#128101; Shift
+      </label>
+      <div class="flex gap-1" role="group" aria-label="Select shift">
+        {% for s in shifts %}
+        <button id="shift-btn-{{ s }}" onclick="selectShift('{{ s }}')"
+          class="px-3 py-2 rounded-lg text-sm font-bold border transition-all"
+          style="{% if s == selected_shift %}background:#0053e2;color:#fff;border-color:#0053e2;{% else %}background:#fff;color:#374151;border-color:#d1d5db;{% endif %}"
+          aria-pressed="{{ 'true' if s == selected_shift else 'false' }}">
+          {{ s }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Sheet hidden (no visible template picker) -->
+    <select id="sheet-select" class="hidden" aria-hidden="true">
+      {% for s in sheets %}
+      <option value="{{ s }}" {{ 'selected' if s == selected_sheet }}>{{ s }}</option>
+      {% endfor %}
+    </select>
+
+    <!-- History button -->
+    <div>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">&nbsp;</label>
+      <a href="/history"
+        class="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-gray-300
+               text-gray-600 text-xs font-semibold hover:bg-gray-50
+               hover:border-blue-600 hover:text-blue-600 transition">
+        &#128218; History
+      </a>
+    </div>
+
+    <!-- Reload button -->
+    <div>
+      <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">&nbsp;</label>
+      <form method="POST" action="/reload">
+        <button type="submit"
+          class="px-3 py-2 rounded-lg border border-gray-300 text-gray-600 text-xs
+                 font-semibold hover:bg-gray-50 hover:border-blue-600
+                 hover:text-blue-600 transition flex items-center gap-1"
+          title="Reload Excel file">
+          &#128260; Reload Excel
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Row 2: Day selector -->
+  <div>
+    <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+      &#128197; Day
+    </label>
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Select day of the week">
+      {% for d in days %}
+      <button id="day-btn-{{ d }}" onclick="selectDay('{{ d }}')"
+        class="px-4 py-2 rounded-lg text-sm font-bold border transition-all"
+        style="{% if d == selected_day %}background:#0053e2;color:#fff;border-color:#0053e2;box-shadow:0 1px 4px #0053e240;{% else %}background:#fff;color:#4b5563;border-color:#d1d5db;{% endif %}"
+        aria-pressed="{{ 'true' if d == selected_day else 'false' }}">
+        {{ d }}
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+<!-- Hidden state -->
+<input type="hidden" id="current-sheet" value="{{ selected_sheet }}">
+<input type="hidden" id="current-day"   value="{{ selected_day }}">
+<input type="hidden" id="current-shift" value="{{ selected_shift }}">
+
+<!-- Checklist container -->
+<div id="checklist-container"
+  hx-get="/checklist?sheet={{ selected_sheet|urlencode }}&day={{ selected_day }}&wm_week={{ wm_week }}&shift={{ selected_shift }}"
+  hx-trigger="load"
+  hx-swap="innerHTML">
+  <div class="flex items-center justify-center py-16 text-gray-400">
+    <div class="text-center"><div class="text-4xl mb-2">&#9203;</div><p>Loading...</p></div>
+  </div>
+</div>
+
+<script>
+const DAYS      = {{ days      | tojson }};
+const SHIFTS    = {{ shifts    | tojson }};
+const SHIFT_DAYS = {{ shift_days | tojson }};
+let currentDay   = '{{ selected_day }}';
+let currentShift = '{{ selected_shift }}';
+
+const STYLE_ACTIVE   = 'background:#0053e2;color:#fff;border-color:#0053e2;';
+const STYLE_INACTIVE = 'background:#fff;color:#4b5563;border-color:#d1d5db;';
+const STYLE_HIDDEN   = 'display:none;';
+
+function _applyDayFilter(shift) {
+  const valid = SHIFT_DAYS[shift] || DAYS;
+  DAYS.forEach(d => {
+    const b = document.getElementById('day-btn-' + d);
+    if (!b) return;
+    if (valid.includes(d)) {
+      b.style.display = '';
+      b.disabled = false;
+      b.style.cssText = (d === currentDay)
+        ? STYLE_ACTIVE + 'box-shadow:0 1px 4px #0053e240;'
+        : STYLE_INACTIVE;
+      b.setAttribute('aria-pressed', d === currentDay ? 'true' : 'false');
+    } else {
+      b.style.display = 'none';
+      b.disabled = true;
+    }
+  });
+  // If currentDay is not valid for this shift, switch to first valid day
+  if (!valid.includes(currentDay)) {
+    currentDay = valid[0];
+    document.getElementById('current-day').value = currentDay;
+    const first = document.getElementById('day-btn-' + currentDay);
+    if (first) {
+      first.style.cssText = STYLE_ACTIVE + 'box-shadow:0 1px 4px #0053e240;';
+      first.setAttribute('aria-pressed', 'true');
+    }
+  }
+}
+
+function selectDay(day) {
+  currentDay = day;
+  document.getElementById('current-day').value = day;
+  const valid = SHIFT_DAYS[currentShift] || DAYS;
+  DAYS.forEach(d => {
+    if (!valid.includes(d)) return;
+    const b = document.getElementById('day-btn-' + d);
+    if (!b) return;
+    b.style.cssText = d === day
+      ? STYLE_ACTIVE + 'box-shadow:0 1px 4px #0053e240;'
+      : STYLE_INACTIVE;
+    b.setAttribute('aria-pressed', d === day ? 'true' : 'false');
+  });
+  loadChecklist();
+}
+
+function selectShift(shift) {
+  currentShift = shift;
+  document.getElementById('current-shift').value = shift;
+  SHIFTS.forEach(s => {
+    const b = document.getElementById('shift-btn-' + s);
+    if (!b) return;
+    b.style.cssText = s === shift ? STYLE_ACTIVE : STYLE_INACTIVE;
+    b.setAttribute('aria-pressed', s === shift ? 'true' : 'false');
+  });
+  _applyDayFilter(shift);
+  loadChecklist();
+}
+
+function loadChecklist() {
+  const sheet  = document.getElementById('sheet-select').value;
+  const day    = document.getElementById('current-day').value;
+  const shift  = document.getElementById('current-shift').value;
+  const wmWeek = document.getElementById('wm-week-input').value;
+  document.getElementById('current-sheet').value = sheet;
+  htmx.ajax('GET',
+    `/checklist?sheet=${encodeURIComponent(sheet)}&day=${encodeURIComponent(day)}&wm_week=${wmWeek}&shift=${encodeURIComponent(shift)}`,
+    { target: '#checklist-container', swap: 'innerHTML' }
+  );
+}
+
+// Apply day filter on page load
+_applyDayFilter(currentShift);
+</script>
+{% endblock %}

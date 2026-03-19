@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+venv/
+.venv/
+data/
+*.db
+*.sqlite
+*.log
+.env
+*.xlsx
+*.csv

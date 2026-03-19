@@ -1,0 +1,17 @@
+{# progress_bar.html - partial returned by /toggle #}
+<div id="progress-bar"
+  class="progress-fill h-3 rounded-full"
+  style="width: {{ progress.pct }}%; background-color: {% if progress.pct == 100 %}#2a8703{% else %}#0053e2{% endif %};"
+  role="progressbar"
+  aria-valuenow="{{ progress.pct }}"
+  aria-valuemin="0"
+  aria-valuemax="100"
+></div>
+<span id="progress-label" class="text-sm font-bold text-gray-700">
+  {{ progress.done }}/{{ progress.total }} tasks
+</span>
+<span id="progress-pct"
+  style="color: {% if progress.pct == 100 %}#2a8703{% else %}#0053e2{% endif %};"
+  class="text-sm font-bold">
+  {{ progress.pct }}%
+</span>

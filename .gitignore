@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Database (SQLite — managed via WCNP PVC in production)
+*.db
+*.sqlite
+*.sqlite3
+
+# Data files
+data/
+
+# Logs
+*.log
+
+# Environment / secrets
+.env
+.env.*
+
+# OS
+.DS_Store
+Thumbs.db

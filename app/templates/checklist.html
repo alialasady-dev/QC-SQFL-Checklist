@@ -1,0 +1,240 @@
+{# checklist.html - rendered via HTMX GET /checklist #}
+
+{% if not tasks_by_section %}
+<div class="bg-white rounded-2xl shadow p-10 text-center text-gray-400">
+  <div class="text-5xl mb-3">💤</div>
+  <p class="text-lg font-semibold">No tasks found for <span class="text-wm-blue">{{ sheet }}</span>.</p>
+  <p class="text-sm mt-1">Try selecting a different shift.</p>
+</div>
+{% else %}
+
+<!-- Progress Bar Card -->
+<div id="progress-card"
+  class="bg-white rounded-2xl shadow-md p-5 mb-5 border border-gray-100"
+  data-wm-week="{{ wm_week }}"
+  data-shift="{{ shift }}">
+  <div class="flex justify-between items-center mb-3">
+    <div>
+      <span class="text-sm font-bold text-gray-700">📊 Progress</span>
+      <span class="ml-2 text-wm-blue font-semibold text-sm" id="progress-label">
+        {{ progress.done }}/{{ progress.total }} tasks
+      </span>
+    </div>
+    <div class="flex gap-2 items-center">
+      <span id="progress-pct"
+        style="color: {% if progress.pct == 100 %}#2a8703{% else %}#0053e2{% endif %};"
+        class="text-sm font-bold">
+        {{ progress.pct }}%
+      </span>
+      {% if progress.pct == 100 %}
+      <span class="bg-wm-green text-white text-xs font-bold px-2 py-0.5 rounded-full">✅ DONE!</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Progress Bar -->
+  <div class="w-full bg-gray-200 rounded-full h-3">
+    <div id="progress-bar"
+      class="progress-fill h-3 rounded-full"
+      style="width: {{ progress.pct }}%; background-color: {% if progress.pct == 100 %}#2a8703{% else %}#0053e2{% endif %};"
+      role="progressbar"
+      aria-valuenow="{{ progress.pct }}"
+      aria-valuemin="0" aria-valuemax="100"
+    ></div>
+  </div>
+
+    <!-- Session badge -->
+  <div class="mt-2 mb-1 text-xs text-gray-400 font-medium">
+    WM Week <strong class="text-gray-600">{{ wm_week }}</strong> &nbsp;|&nbsp;
+    Shift <strong class="text-gray-600">{{ shift }}</strong> &nbsp;|&nbsp;
+    {{ sheet.strip() }} &nbsp;|&nbsp; {{ day }}
+  </div>
+
+  <!-- Action Buttons -->
+  <div class="flex gap-3 mt-3">
+    <button
+      data-open-email
+      data-sheet="{{ sheet }}"
+      data-day="{{ day }}"
+      data-wm-week="{{ wm_week }}"
+      data-shift="{{ shift }}"
+      style="background:#0053e2;color:#fff;"
+      class="flex-1 sm:flex-none px-5 py-2 rounded-lg font-semibold text-sm transition flex items-center justify-center gap-2"
+    >
+      &#11015; Download Summary
+    </button>
+    <button
+      data-reset-btn
+      data-sheet="{{ sheet }}"
+      data-day="{{ day }}"
+      data-wm-week="{{ wm_week }}"
+      data-shift="{{ shift }}"
+      class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm hover:bg-gray-100 transition flex items-center gap-1"
+    >
+      &#8635; Reset
+    </button>
+  </div>
+</div>
+
+<!-- Task Sections -->
+{% for section, tasks in tasks_by_section.items() %}
+<div class="bg-white rounded-2xl shadow-md mb-4 overflow-hidden border border-gray-100">
+
+  <!-- Section Header -->
+  <div class="section-badge px-5 py-3 flex items-center gap-2">
+    <span class="text-wm-spark text-lg">
+      {% if section == 'Pre Shift' %}☀️
+      {% elif section == 'In Shift' %}⚡
+      {% elif section == 'End of Shift' %}🌙
+      {% elif section == 'Weekly Tasks' %}📅
+      {% else %}📌{% endif %}
+    </span>
+    <h2 class="text-white font-bold text-sm tracking-wide">{{ section }}</h2>
+    <span class="ml-auto text-xs text-blue-200 section-counter" data-section="{{ section }}">
+      0/{{ tasks | length }} done
+    </span>
+  </div>
+
+  <!-- Task List -->
+  <div class="divide-y divide-gray-100">
+    {% for task in tasks %}
+    {% set is_done = state.get(task.name, False) %}
+    <div
+      class="task-row px-5 py-3 flex items-start gap-3 cursor-pointer select-none {% if is_done %}completed{% endif %}"
+      data-checked="{{ 'true' if is_done else 'false' }}"
+      data-sheet="{{ sheet }}"
+      data-day="{{ day }}"
+      data-task-name="{{ task.name }}"
+      data-section="{{ section }}"
+      role="checkbox"
+      aria-checked="{{ 'true' if is_done else 'false' }}"
+      tabindex="0"
+    >
+      <!-- Checkbox visual -->
+      <div class="checkbox-box flex-none mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-all
+        {% if is_done %}bg-wm-green border-wm-green{% else %}border-gray-400 bg-white{% endif %}">
+        {% if is_done %}
+        <svg class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+        </svg>
+        {% endif %}
+      </div>
+
+      <!-- Task Info -->
+      <div class="flex-1 min-w-0">
+        <p class="task-name text-sm font-medium {% if is_done %}line-through text-gray-400{% else %}text-gray-800{% endif %}">
+          {{ task.name }}
+        </p>
+        {% set ts = timestamps.get(task.name, '') %}
+        <span class="task-ts text-xs font-medium"
+          style="color:#2a8703; display:{% if is_done and ts %}block{% else %}none{% endif %};">&#10003; {{ ts }}</span>
+
+        {# ── Link buttons ─────────────────────────────────────────────────── #}
+        {% set has_links = task.interface or task.awi or task.task_url %}
+        {% if has_links %}
+        <div class="flex flex-wrap gap-2 mt-2" onclick="event.stopPropagation()">
+
+          {# Interface link #}
+          {% if task.interface %}
+            {% if task.interface_url %}
+            <a href="{{ task.interface_url }}" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full
+                     border transition-all select-none"
+              style="color:#0053e2; background:#eff6ff; border-color:#bfdbfe;"
+              onmouseover="this.style.background='#0053e2'; this.style.color='#fff'; this.style.borderColor='#0053e2';"
+              onmouseout="this.style.background='#eff6ff'; this.style.color='#0053e2'; this.style.borderColor='#bfdbfe';"
+              title="Open: {{ task.interface }}">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
+                style="width:11px;height:11px;flex-shrink:0;">
+                <path d="M11 3a1 1 0 100 2h2.586l-6.293 6.293a1 1 0 101.414 1.414L15 6.414V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z"/>
+                <path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z"/>
+              </svg>
+              {{ task.interface }}
+            </a>
+            {% else %}
+            <span class="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full border"
+              style="color:#6b7280; background:#f9fafb; border-color:#e5e7eb;">
+              🔗 {{ task.interface }}
+            </span>
+            {% endif %}
+          {% endif %}
+
+          {# AWI / Resource link #}
+          {% if task.awi %}
+            {% if task.awi_url %}
+            <a href="{{ task.awi_url }}" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full
+                     border transition-all select-none"
+              style="color:#6b21a8; background:#faf5ff; border-color:#e9d5ff;"
+              onmouseover="this.style.background='#7c3aed'; this.style.color='#fff'; this.style.borderColor='#7c3aed';"
+              onmouseout="this.style.background='#faf5ff'; this.style.color='#6b21a8'; this.style.borderColor='#e9d5ff';"
+              title="Open: {{ task.awi }}">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
+                style="width:11px;height:11px;flex-shrink:0;">
+                <path d="M11 3a1 1 0 100 2h2.586l-6.293 6.293a1 1 0 101.414 1.414L15 6.414V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z"/>
+                <path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z"/>
+              </svg>
+              {{ task.awi }}
+            </a>
+            {% else %}
+            <span class="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full border"
+              style="color:#6b7280; background:#f9fafb; border-color:#e5e7eb;">
+              📌 {{ task.awi }}
+            </span>
+            {% endif %}
+          {% endif %}
+
+          {# Task-name carries its own link (rare but happens) #}
+          {% if task.task_url and not task.interface_url %}
+          <a href="{{ task.task_url }}" target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full
+                   border transition-all select-none"
+            style="color:#0053e2; background:#eff6ff; border-color:#bfdbfe;"
+            onmouseover="this.style.background='#0053e2'; this.style.color='#fff'; this.style.borderColor='#0053e2';"
+            onmouseout="this.style.background='#eff6ff'; this.style.color='#0053e2'; this.style.borderColor='#bfdbfe';"
+            title="Open link">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
+              style="width:11px;height:11px;flex-shrink:0;">
+              <path d="M11 3a1 1 0 100 2h2.586l-6.293 6.293a1 1 0 101.414 1.414L15 6.414V9a1 1 0 102 0V4a1 1 0 00-1-1h-5z"/>
+              <path d="M5 5a2 2 0 00-2 2v8a2 2 0 002 2h8a2 2 0 002-2v-3a1 1 0 10-2 0v3H5V7h3a1 1 0 000-2H5z"/>
+            </svg>
+            Open Link
+          </a>
+          {% endif %}
+
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+
+<!-- Monthly Tasks -->
+{% if monthly_tasks %}
+<div class="bg-white rounded-2xl shadow-md mb-4 overflow-hidden border border-gray-100">
+  <div class="bg-purple-700 px-5 py-3">
+    <h2 class="text-white font-bold text-sm tracking-wide">🗓️ Monthly Tasks</h2>
+  </div>
+  <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+    {% for mt in monthly_tasks %}
+    <div class="border border-gray-100 rounded-lg p-3">
+      <p class="text-sm font-medium text-gray-700 mb-2">{{ mt.name }}</p>
+      <div class="flex flex-wrap gap-1">
+        {% for month, done in mt.months.items() %}
+        <span class="text-xs px-2 py-0.5 rounded-full font-semibold
+          {% if done %}bg-wm-green text-white{% else %}bg-gray-100 text-gray-500{% endif %}">
+          {{ month }}
+        </span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% endif %}
+
+

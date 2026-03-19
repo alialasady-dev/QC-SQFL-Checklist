@@ -1,0 +1,78 @@
+# ── WCNP / KITT CI-CD config ───────────────────────────────────────────────
+# Docs: https://dx.walmart.com  |  Slack: #wcnp-help
+#
+# ⚠️  BEFORE YOU PUSH — fill in every value marked  <FILL_IN>
+# ──────────────────────────────────────────────────────────────────────────
+
+profiles:
+  - basic-docker-build
+
+setup:
+  releaseRefs: ["main"]
+  featureFlagMap:
+    useArtifactory: true
+    looperPro: true
+
+owner:
+  group: <FILL_IN>   # Your team's AD group, e.g. "wmt-dc8348-qc"
+
+build:
+  artifact: qc-swfl-checklist
+  docker:
+    app:
+      dockerFile: Dockerfile
+      contextDir: "."
+
+deploy:
+  namespace: <FILL_IN>   # Your WCNP namespace from dx.walmart.com
+  deployTimeout: 180
+  waitForReady: true
+  rollbackOnError: true
+
+  gslb:
+    strategy: clusterProfile
+    lbRoutings:
+      prod:
+        cnames:
+          - <FILL_IN>   # e.g. qc-swfl.walmart.com or qc-swfl.prod.walmart.com
+
+  helm:
+    chartUrl: wmt/wce-webapp-basic
+    values:
+      replicaCount: 1           # Keep at 1 — SQLite is single-writer
+      min:
+        cpu: 0.5
+        memory: 512Mi
+      max:
+        cpu: 1
+        memory: 1Gi
+      scaling:
+        enabled: "false"        # Don't scale horizontally with SQLite
+      networking:
+        httpsEnabled: true
+        httpsRedirect: true
+        externalPort: 8080
+        internalPort: 8080
+      livenessProbe:
+        path: "/health"
+        port: 8080
+      readinessProbe:
+        path: "/ready"
+        port: 8080
+      # PersistentVolumeClaim — keeps SQLite data across pod restarts
+      volumes:
+        - name: sqlite-data
+          persistentVolumeClaim:
+            claimName: qc-swfl-sqlite-pvc
+      volumeMounts:
+        - name: sqlite-data
+          mountPath: /opt/app/data
+
+stages:
+  - name: prod
+    target:
+      - cluster_id: [uscentral-prod-gke-004]   # Update to your preferred cluster
+    refs: ["main"]
+    helm:
+      env:
+        ENVIRONMENT: prod

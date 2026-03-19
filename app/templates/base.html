@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QC SWFL Checklist - Walmart</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  {% block extra_head %}{% endblock %}
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'wm-blue':      '#0053e2',
+            'wm-blue-dark': '#0041b0',
+            'wm-spark':     '#ffc220',
+            'wm-green':     '#2a8703',
+            'wm-red':       '#ea1100',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .section-badge { background: linear-gradient(135deg, #0053e2, #0041b0); }
+    .spark-header  { background: linear-gradient(135deg, #0053e2 60%, #ffc220 100%); }
+    .task-row:hover    { background-color: #f0f6ff; }
+    .task-row.completed{ background-color: #f0faf0; }
+    .progress-fill { transition: width 0.4s ease; }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header class="spark-header shadow-lg">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex items-center gap-4">
+      <div class="bg-yellow-300 rounded-full w-10 h-10 flex items-center justify-center shadow">
+        <svg viewBox="0 0 24 24" fill="#0053e2" class="w-6 h-6">
+          <path d="M12 2L13.09 8.26L19 6L15.45 11.27L22 12L15.45 12.73L19 18L13.09 15.74L12 22L10.91 15.74L5 18L8.55 12.73L2 12L8.55 11.27L5 6L10.91 8.26L12 2Z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-white text-xl font-bold tracking-wide">QC SWFL Checklist</h1>
+        <p class="text-blue-100 text-sm">Standard Work For Leaders &mdash; Quality Control Automated PDC</p>
+      </div>
+      <div class="ml-auto text-right">
+        <div class="text-yellow-300 font-semibold text-sm">{{ today }}</div>
+        <div class="text-blue-100 text-xs">Walmart Quality Control</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Nav bar ───────────────────────────────────────────────────────────── -->
+  <nav class="bg-white border-b border-gray-200 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4">
+      <div class="flex gap-1">
+        <a href="/" class="nav-link px-4 py-3 text-sm font-semibold border-b-2 transition
+          {% if active_page == 'checklist' %}border-blue-600 text-blue-600{% else %}border-transparent text-gray-500 hover:text-blue-600 hover:border-blue-300{% endif %}">
+          &#9989; Manager Checklist
+        </a>
+        <a href="/monthly" class="nav-link px-4 py-3 text-sm font-semibold border-b-2 transition
+          {% if active_page == 'monthly' %}border-blue-600 text-blue-600{% else %}border-transparent text-gray-500 hover:text-blue-600 hover:border-blue-300{% endif %}">
+          &#128203; Monthly Checklist
+        </a>
+        <a href="/history" class="nav-link px-4 py-3 text-sm font-semibold border-b-2 transition
+          {% if active_page == 'history' %}border-blue-600 text-blue-600{% else %}border-transparent text-gray-500 hover:text-blue-600 hover:border-blue-300{% endif %}">
+          &#128218; History
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- ── Download Modal ───────────────────────────────────────────────────── -->
+  <div id="email-modal"
+    class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center hidden"
+    role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="bg-white rounded-2xl shadow-2xl w-full mx-4 flex flex-col"
+         style="max-width:780px; max-height:92vh;">
+
+      <!-- Modal header -->
+      <div class="flex justify-between items-center px-5 py-4 rounded-t-2xl flex-none"
+           style="background:#0053e2;">
+        <h2 id="modal-title" class="text-white font-bold text-base">&#11015; Download Weekly Summary</h2>
+        <button id="modal-close-btn"
+          class="text-white hover:text-yellow-300 text-3xl leading-none font-light"
+          aria-label="Close modal">&times;</button>
+      </div>
+
+      <!-- Preview label + PDF button -->
+      <div class="px-5 pt-4 pb-2 flex items-center justify-between flex-none">
+        <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Weekly Summary Preview</span>
+        <button id="modal-pdf-btn"
+          class="px-4 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2"
+          style="background:#0053e2;color:#fff;"
+          title="Download as PDF">
+          &#128196; Download PDF
+        </button>
+      </div>
+
+      <!-- Scrollable iframe preview -->
+      <div class="flex-1 overflow-hidden px-5 pb-5" style="min-height:0;">
+        <iframe id="email-preview-frame"
+          sandbox="allow-same-origin"
+          class="w-full rounded-xl border border-gray-200"
+          style="height:380px;"
+          title="Summary preview"></iframe>
+      </div>
+
+      <!-- Footer close -->
+      <div class="flex justify-end px-5 py-4 border-t border-gray-100 flex-none">
+        <button id="modal-cancel-btn"
+          class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700
+                 hover:bg-gray-100 text-sm font-medium">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════
+       GLOBAL JAVASCRIPT — lives here so it survives every HTMX swap.
+       Event delegation means we never need to re-attach listeners.
+  ════════════════════════════════════════════════════════════════════════ -->
+  <script>
+  // ── Constants (inline colours so we never depend on Tailwind dynamic gen) ──
+  const COLOR_GREEN        = '#2a8703';
+  const COLOR_BORDER_GRAY  = '#9ca3af'; // gray-400
+  const CHECK_SVG = '<svg style="width:12px;height:12px;color:white" fill="white" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>';
+
+  // ── Event delegation — one listener for everything ────────────────────────
+  document.addEventListener('click', function (e) {
+
+    // 1. Task row toggle
+    const row = e.target.closest('.task-row');
+    if (row) { toggleTask(row); return; }
+
+    // 2. Send Summary button
+    const emailBtn = e.target.closest('[data-open-email]');
+    if (emailBtn) {
+      openEmailModal(emailBtn.dataset.sheet, emailBtn.dataset.day,
+                     emailBtn.dataset.wmWeek, emailBtn.dataset.shift);
+      return;
+    }
+
+    // 3. Reset button
+    const resetBtn = e.target.closest('[data-reset-btn]');
+    if (resetBtn) { handleReset(resetBtn); return; }
+
+    // 4. Modal close / cancel
+    if (e.target.closest('#modal-close-btn') || e.target.closest('#modal-cancel-btn')) {
+      closeEmailModal(); return;
+    }
+
+    // 5. PDF download
+    if (e.target.closest('#modal-pdf-btn'))  { saveAsPdf();  return; }
+
+    // 6. Click on modal backdrop
+    if (e.target.id === 'email-modal') { closeEmailModal(); return; }
+  });
+
+  // Keyboard: space/enter on task rows, Escape closes modal
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closeEmailModal(); return; }
+    if (e.key === ' ' || e.key === 'Enter') {
+      const row = document.activeElement && document.activeElement.closest('.task-row');
+      if (row) { e.preventDefault(); toggleTask(row); }
+    }
+  });
+
+  // ── Task toggle ───────────────────────────────────────────────────────────
+  function toggleTask(el) {
+    const nowChecked = el.dataset.checked !== 'true';
+    el.dataset.checked = nowChecked ? 'true' : 'false';
+    el.setAttribute('aria-checked', String(nowChecked));
+
+    const box    = el.querySelector('.checkbox-box');
+    const nameEl = el.querySelector('.task-name');
+
+    if (nowChecked) {
+      el.classList.add('completed');
+      box.style.backgroundColor = COLOR_GREEN;
+      box.style.borderColor      = COLOR_GREEN;
+      box.innerHTML              = CHECK_SVG;
+      nameEl.style.textDecoration = 'line-through';
+      nameEl.style.color          = '#6b7280';
+      // Show timestamp
+      const tsEl = el.querySelector('.task-ts');
+      if (tsEl) {
+        const now  = new Date();
+        const h    = now.getHours() % 12 || 12;
+        const m    = String(now.getMinutes()).padStart(2, '0');
+        const ampm = now.getHours() >= 12 ? 'PM' : 'AM';
+        tsEl.textContent  = `\u2713 ${h}:${m} ${ampm}`;
+        tsEl.style.display = 'block';
+      }
+    } else {
+      el.classList.remove('completed');
+      box.style.backgroundColor = '#ffffff';
+      box.style.borderColor      = COLOR_BORDER_GRAY;
+      box.innerHTML              = '';
+      nameEl.style.textDecoration = 'none';
+      nameEl.style.color          = '';
+      // Hide timestamp
+      const tsEl = el.querySelector('.task-ts');
+      if (tsEl) { tsEl.textContent = ''; tsEl.style.display = 'none'; }
+    }
+
+    // Update section counter badge
+    const section = el.dataset.section;
+    const counter = document.querySelector(`.section-counter[data-section="${CSS.escape(section)}"]`);
+    if (counter) {
+      const rows = document.querySelectorAll(`.task-row[data-section="${CSS.escape(section)}"]`);
+      const done = [...rows].filter(r => r.dataset.checked === 'true').length;
+      counter.textContent = `${done}/${rows.length} done`;
+    }
+
+    // Persist to server (include wm_week + shift from data attrs on the card)
+    const card = document.getElementById('progress-card');
+    const wmWeek = card ? (card.dataset.wmWeek || document.getElementById('wm-week-input')?.value || 0) : 0;
+    const shift  = card ? (card.dataset.shift  || document.getElementById('current-shift')?.value  || 'S1') : 'S1';
+
+    const fd = new FormData();
+    fd.append('sheet',     el.dataset.sheet);
+    fd.append('day',       el.dataset.day);
+    fd.append('task_name', el.dataset.taskName);
+    fd.append('wm_week',   wmWeek);
+    fd.append('shift',     shift);
+    fd.append('checked',   nowChecked ? 'true' : 'false');
+
+    fetch('/toggle', { method: 'POST', body: fd })
+      .then(r => r.text())
+      .then(html => updateProgressBar(html))
+      .catch(() => {/* non-critical */});
+  }
+
+  // ── Progress bar update ───────────────────────────────────────────────────
+  function updateProgressBar(html) {
+    const tmp    = document.createElement('div');
+    tmp.innerHTML = html;
+    const newBar = tmp.querySelector('#progress-bar');
+    const newLbl = tmp.querySelector('#progress-label');
+    const newPct = tmp.querySelector('#progress-pct');
+    const bar    = document.getElementById('progress-bar');
+    const lbl    = document.getElementById('progress-label');
+    const pct    = document.getElementById('progress-pct');
+    if (bar && newBar) { bar.style.width = newBar.style.width; }
+    if (lbl && newLbl) { lbl.textContent = newLbl.textContent.trim(); }
+    if (pct && newPct) { pct.textContent = newPct.textContent.trim(); }
+  }
+
+  // ── Reset ─────────────────────────────────────────────────────────────────
+  function handleReset(btn) {
+    if (!confirm('Reset all checkboxes for ' + btn.dataset.day + '?')) return;
+    const fd = new FormData();
+    fd.append('sheet',   btn.dataset.sheet);
+    fd.append('day',     btn.dataset.day);
+    fd.append('wm_week', btn.dataset.wmWeek || 0);
+    fd.append('shift',   btn.dataset.shift  || 'S1');
+    fetch('/reset', { method: 'POST', body: fd })
+      .then(r => r.text())
+      .then(html => {
+        const container = document.getElementById('checklist-container');
+        if (container) container.innerHTML = html;
+        initCounters();
+      });
+  }
+
+  // ── Download modal ────────────────────────────────────────────────────
+  let _emailHtml = '';
+
+  function openEmailModal(sheet, day, wmWeek, shift) {
+    const wk    = wmWeek || document.getElementById('wm-week-input')?.value || 0;
+    const sh    = shift  || document.getElementById('current-shift')?.value  || 'S1';
+    const frame = document.getElementById('email-preview-frame');
+    if (frame) frame.srcdoc = '<p style="padding:20px;font-family:Arial;color:#666;">&#9203; Loading summary...</p>';
+    document.getElementById('email-modal').classList.remove('hidden');
+
+    fetch('/email-weekly?sheet=' + encodeURIComponent(sheet)
+        + '&wm_week=' + encodeURIComponent(wk)
+        + '&shift='   + encodeURIComponent(sh))
+      .then(r => r.json())
+      .then(data => {
+        _emailHtml = data.html || '';
+        if (frame) frame.srcdoc = _emailHtml;
+      })
+      .catch(() => {
+        if (frame) frame.srcdoc = '<p style="color:red;padding:20px;">Could not load summary.</p>';
+      });
+  }
+
+  function closeEmailModal() {
+    document.getElementById('email-modal').classList.add('hidden');
+    _emailHtml = '';
+  }
+
+  // ── Save as PDF ─────────────────────────────────────────────────────
+  function saveAsPdf() {
+    if (!_emailHtml) return;
+    const win = window.open('', '_blank',
+      'width=860,height=700,menubar=yes,toolbar=yes,scrollbars=yes');
+    if (!win) { alert('Pop-up blocked — please allow pop-ups for this page.'); return; }
+    win.document.write(_emailHtml);
+    win.document.close();
+    win.addEventListener('load', () => setTimeout(() => { win.focus(); win.print(); }, 400));
+  }
+
+  // ── Section counter init (called after every HTMX swap) ───────────────
+  function initCounters() {
+    document.querySelectorAll('.section-counter').forEach(counter => {
+      const section = counter.dataset.section;
+      const rows = document.querySelectorAll(`.task-row[data-section="${CSS.escape(section)}"]`);
+      const done = [...rows].filter(r => r.dataset.checked === 'true').length;
+      counter.textContent = `${done}/${rows.length} done`;
+    });
+  }
+
+  document.addEventListener('htmx:afterSwap', function () { initCounters(); });
+  </script>
+
+</body>
+</html>
